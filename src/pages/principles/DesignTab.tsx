@@ -244,6 +244,133 @@ export function DesignTab() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Backend Logging System */}
+      <Card>
+        <CardHeader>
+          <h2 className="text-lg font-bold text-gray-900">后端日志系统实现</h2>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm text-gray-700">
+          <p>
+            后端代码位于 <code>/Users/lyn/Desktop/faber-rag</code>（或 <code>/Users/lyn/PycharmProjects/faber-rag</code>）。
+            系统使用 <strong>loguru</strong> 作为日志框架，实现双通道输出：控制台实时查看 + 文件持久化存储。
+            每个模块通过 <code>get_logger(name)</code> 获取带名称的 logger，日志中自动包含模块名、函数名和行号。
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+              <p className="font-semibold text-gray-900 mb-2">日志配置代码位置</p>
+              <p className="text-gray-600 mb-2">
+                <code>backend/app/core/logging.py</code> — 统一配置 loguru
+              </p>
+              <ul className="list-disc list-inside text-gray-700 space-y-0.5">
+                <li>控制台输出：带颜色，格式含时间/级别/模块/函数/行号</li>
+                <li>文件输出：<code>./data/logs/faber_rag.log</code></li>
+                <li>文件按 500MB 自动轮转（rotation）</li>
+                <li>保留最近 10 天日志（retention）</li>
+                <li>日志级别通过环境变量 <code>LOG_LEVEL</code> 控制（默认 INFO）</li>
+              </ul>
+            </div>
+            <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+              <p className="font-semibold text-gray-900 mb-2">各模块日志记录点</p>
+              <ul className="list-disc list-inside text-gray-700 space-y-0.5">
+                <li><code>app/api/upload.py</code> — 文件上传成功/失败</li>
+                <li><code>app/services/processing.py</code> — 文档加载、解析、清洗、分块各阶段耗时</li>
+                <li><code>app/services/retrieval.py</code> — 模型加载、索引构建/保存/加载、BM25 构建</li>
+                <li><code>app/services/advanced_retrieval.py</code> — LLM 查询扩展/重写失败</li>
+                <li><code>app/core/database.py</code> — 数据库初始化完成</li>
+                <li><code>app/main.py</code> — 应用启动/关闭生命周期</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs text-green-400 overflow-x-auto">
+            <pre>{`# backend/app/core/logging.py
+import sys
+from pathlib import Path
+from loguru import logger
+from app.core.config import get_settings
+
+settings = get_settings()
+
+# 清除默认 handler
+logger.remove()
+
+# 控制台输出 —— 带颜色，含模块名/函数名/行号
+logger.add(
+    sys.stdout,
+    level=settings.LOG_LEVEL,
+    format=(
+        "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
+        "<level>{level: <8}</level> | "
+        "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - "
+        "<level>{message}</level>"
+    ),
+)
+
+# 文件输出 —— 自动轮转 500MB，保留 10 天
+log_path = Path(settings.LOG_FILE)
+log_path.parent.mkdir(parents=True, exist_ok=True)
+
+logger.add(
+    settings.LOG_FILE,
+    rotation="500 MB",
+    retention="10 days",
+    level=settings.LOG_LEVEL,
+    encoding="utf-8",
+)
+
+# 每个模块获取自己的 logger
+def get_logger(name: str):
+    return logger.bind(name=name)
+`}</pre>
+          </div>
+
+          <div className="bg-gray-900 rounded-lg p-4 font-mono text-xs text-green-400 overflow-x-auto">
+            <pre>{`# 实际日志输出示例
+2024-01-15 09:23:45 | INFO     | app.main:lifespan:17 - Starting Faber RAG v0.1.0
+2024-01-15 09:23:45 | INFO     | app.core.database:init_db:115 - Database initialized
+2024-01-15 09:24:12 | INFO     | app.api.upload:upload_file:51 - File saved: ./data/uploads/abc123.pdf
+2024-01-15 09:24:13 | INFO     | app.services.processing:process:706 - Loaded document: abc123, type: pdf
+2024-01-15 09:24:13 | INFO     | app.services.processing:process:710 - Parsed document: 15432 chars
+2024-01-15 09:24:13 | INFO     | app.services.processing:process:714 - Cleaned document: 15201 chars
+2024-01-15 09:24:13 | INFO     | app.services.processing:process:719 - Created 12 chunks
+2024-01-15 09:24:15 | INFO     | app.services.retrieval:build:378 - Building vector index...
+2024-01-15 09:24:18 | INFO     | app.services.retrieval:build:398 - Building BM25 index...
+2024-01-15 09:24:18 | INFO     | app.services.retrieval:build:402 - Hybrid index built successfully
+2024-01-15 09:24:18 | ERROR    | app.services.processing:parse:192 - PDF parsing error: ...
+`}</pre>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+              <p className="font-semibold text-blue-800 mb-1">为什么用 loguru？</p>
+              <p className="text-blue-800">
+                Python 标准库 logging 配置繁琐，loguru 开箱即用：自动处理线程安全、支持异步、自动轮转、格式美观。
+                一行 <code>logger.bind(name=...)</code> 就能给每个模块打上标签。
+              </p>
+            </div>
+            <div className="bg-purple-50 rounded-lg p-3 border border-purple-200">
+              <p className="font-semibold text-purple-800 mb-1">日志级别怎么选？</p>
+              <p className="text-purple-800">
+                <strong>DEBUG</strong>：开发调试用，输出最详细。<br/>
+                <strong>INFO</strong>：生产环境默认，记录关键流程节点。<br/>
+                <strong>ERROR</strong>：只记录异常和失败，体积最小。<br/>
+                通过 <code>.env</code> 文件中的 <code>LOG_LEVEL=INFO</code> 切换。
+              </p>
+            </div>
+            <div className="bg-orange-50 rounded-lg p-3 border border-orange-200">
+              <p className="font-semibold text-orange-800 mb-1">日志能做什么？</p>
+              <p className="text-orange-800">
+                1. 定位异常：看 ERROR 行的函数名和行号。<br/>
+                2. 性能分析：对比相邻 INFO 行的时间戳算耗时。<br/>
+                3. 审计追踪：谁上传了什么文件、生成了多少 chunk。<br/>
+                4. 容量监控：日志文件大小反映系统活跃度。
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
