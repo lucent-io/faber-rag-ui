@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { ComparisonCard, StageCard, CodeExample } from './components';
+import { ComparisonCard, StageCard, CodeExample } from '../components';
+import { IngestionWorkedExample } from './IngestionWorkedExample';
 import {
   CheckCircle, FileText, Box, Filter, Hash, Zap,
   Database, Image,
@@ -41,6 +42,8 @@ export function IngestionTab() {
           ))}
         </CardContent>
       </Card>
+
+      <IngestionWorkedExample />
 
       {/* Stage 1: IntegrityChecker */}
       <StageCard number={1} title="完整性检查 SQLiteIntegrityChecker" icon={CheckCircle} color="blue">

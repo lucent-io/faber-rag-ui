@@ -9,9 +9,80 @@ import { Alert } from '@/components/ui/Alert';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { ExpandableCard } from '@/components/ui/ExpandableCard';
 import { Badge } from '@/components/ui/Badge';
-import { Scale, PlayCircle, Clock, AlertTriangle, FileText, HelpCircle } from 'lucide-react';
+import { Scale, PlayCircle, Clock, AlertTriangle, FileText, HelpCircle, Braces } from 'lucide-react';
 import { formatDuration } from '@/utils/number';
 import { EvaluationReport } from '@/types';
+
+const CUSTOM_TEMPLATE = JSON.stringify({
+  test_cases: [
+    {
+      query: 'Azure 模型怎么配置？',
+      expected_sources: ['Azure部署指南.pdf'],
+    },
+    {
+      query: 'API Key 错误时会返回什么状态码？',
+      expected_chunk_ids: ['请替换为数据浏览页面中的真实 chunk ID'],
+    },
+  ],
+}, null, 2);
+
+const RAGAS_TEMPLATE = JSON.stringify({
+  test_cases: [
+    {
+      query: 'Azure 模型怎么配置？',
+      reference_answer: '在 settings.yaml 中填写 provider、model、base_url 和 api_key。',
+    },
+  ],
+}, null, 2);
+
+function validateTestSet(content: string, backend: string): string | null {
+  if (!content.trim()) return '请上传或粘贴 Golden Test Set JSON。';
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch (error) {
+    return `JSON 格式错误：${error instanceof Error ? error.message : '无法解析'}`;
+  }
+
+  const cases = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { test_cases?: unknown }).test_cases)
+      ? (parsed as { test_cases: unknown[] }).test_cases
+      : null;
+
+  if (!cases || cases.length === 0) {
+    return 'JSON 必须是非空数组，或包含非空 test_cases 数组。';
+  }
+
+  for (let index = 0; index < cases.length; index += 1) {
+    const testCase = cases[index];
+    if (!testCase || typeof testCase !== 'object') {
+      return `第 ${index + 1} 道题必须是 JSON 对象。`;
+    }
+    const record = testCase as Record<string, unknown>;
+    if (typeof record.query !== 'string' || !record.query.trim()) {
+      return `第 ${index + 1} 道题缺少非空 query。`;
+    }
+    if (backend === 'custom') {
+      const ids = record.expected_chunk_ids;
+      const sources = record.expected_sources;
+      const hasIds = typeof ids === 'string' || (Array.isArray(ids) && ids.length > 0);
+      const hasSources = typeof sources === 'string' || (Array.isArray(sources) && sources.length > 0);
+      if (!hasIds && !hasSources) {
+        return `第 ${index + 1} 道题需要 expected_chunk_ids 或 expected_sources。`;
+      }
+    }
+  }
+
+  return null;
+}
+
+function getRequestError(error: unknown): string {
+  const responseDetail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  if (typeof responseDetail === 'string') return responseDetail;
+  return error instanceof Error ? error.message : '评估请求失败，请检查后端日志。';
+}
 
 export function EvaluationPanel() {
   const [backend, setBackend] = useState('ragas');
@@ -21,6 +92,7 @@ export function EvaluationPanel() {
   const [testSetContent, setTestSetContent] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [inputMode, setInputMode] = useState<'upload' | 'paste'>('upload');
+  const [validationError, setValidationError] = useState('');
 
   const queryClient = useQueryClient();
 
@@ -40,12 +112,26 @@ export function EvaluationPanel() {
         testSetContent,
       ),
     onSuccess: () => {
+      setValidationError('');
       queryClient.invalidateQueries({ queryKey: ['evaluation', 'history'] });
     },
   });
 
   const handleRunEvaluation = () => {
+    const error = validateTestSet(testSetContent, backend);
+    if (error) {
+      setValidationError(error);
+      return;
+    }
+    setValidationError('');
     runEvaluationMutation.mutate();
+  };
+
+  const handleUseTemplate = () => {
+    setInputMode('paste');
+    setUploadedFileName('');
+    setTestSetContent(backend === 'custom' ? CUSTOM_TEMPLATE : RAGAS_TEMPLATE);
+    setValidationError('');
   };
 
   return (
@@ -60,7 +146,7 @@ export function EvaluationPanel() {
         }
         defaultExpanded={false}
       >
-        <EvaluationHelp />
+        <EvaluationHelp backend={backend} />
       </ExpandableCard>
 
       {/* Configuration */}
@@ -73,7 +159,10 @@ export function EvaluationPanel() {
             <Select
               label="评估后端"
               value={backend}
-              onChange={(e) => setBackend(e.target.value)}
+              onChange={(e) => {
+                setBackend(e.target.value);
+                setValidationError('');
+              }}
               options={[
                 { value: 'ragas', label: 'Ragas' },
                 { value: 'custom', label: 'Custom' },
@@ -96,25 +185,30 @@ export function EvaluationPanel() {
             />
           </div>
           <div className="mt-4 space-y-3">
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                <input
-                  type="radio"
-                  checked={inputMode === 'upload'}
-                  onChange={() => setInputMode('upload')}
-                  className="h-4 w-4 text-primary-600"
-                />
-                上传 JSON 文件
-              </label>
-              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                <input
-                  type="radio"
-                  checked={inputMode === 'paste'}
-                  onChange={() => setInputMode('paste')}
-                  className="h-4 w-4 text-primary-600"
-                />
-                直接粘贴 JSON
-              </label>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    checked={inputMode === 'upload'}
+                    onChange={() => setInputMode('upload')}
+                    className="h-4 w-4 text-primary-600"
+                  />
+                  上传 JSON 文件
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    checked={inputMode === 'paste'}
+                    onChange={() => setInputMode('paste')}
+                    className="h-4 w-4 text-primary-600"
+                  />
+                  直接粘贴 JSON
+                </label>
+              </div>
+              <Button variant="ghost" size="sm" icon={Braces} onClick={handleUseTemplate}>
+                填入 {backend === 'custom' ? 'Custom' : 'Ragas'} 示例
+              </Button>
             </div>
             {inputMode === 'upload' ? (
               <div>
@@ -133,6 +227,7 @@ export function EvaluationPanel() {
                         const reader = new FileReader();
                         reader.onload = (event) => {
                           setTestSetContent(event.target?.result as string);
+                          setValidationError('');
                         };
                         reader.readAsText(file);
                       }}
@@ -153,22 +248,36 @@ export function EvaluationPanel() {
                 </label>
                 <textarea
                   value={testSetContent}
-                  onChange={(e) => setTestSetContent(e.target.value)}
-                  placeholder={`请粘贴 JSON 内容，格式如下：\n{\n  "test_cases": [\n    {\n      "query": "工厂的安全规范有哪些？",\n      "reference_answer": "工厂安全规范包括..."\n    }\n  ]\n}`}
+                  onChange={(e) => {
+                    setTestSetContent(e.target.value);
+                    setValidationError('');
+                  }}
+                  placeholder={backend === 'custom' ? CUSTOM_TEMPLATE : RAGAS_TEMPLATE}
                   className="w-full h-40 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 font-mono"
                 />
               </div>
             )}
           </div>
-          {backend !== 'ragas' && (
-            <Alert variant="info" icon={AlertTriangle} className="mt-4">
-              Custom Evaluator 尚未完成数据集准备，当前仅为预留接口。
-              建议使用 <strong>Ragas</strong> 后端进行评估。
+          {backend === 'custom' && (
+            <Alert variant="success" className="mt-4" title="Custom Evaluator 已可用">
+              每道题提供 <code>expected_sources</code>（来源文件名，更容易准备）或
+              <code> expected_chunk_ids</code>（精确到片段）。系统会计算 Hit Rate 和 MRR，不调用评估模型。
+            </Alert>
+          )}
+          {validationError && (
+            <Alert variant="error" icon={AlertTriangle} className="mt-4" title="数据集无法运行">
+              {validationError}
+            </Alert>
+          )}
+          {runEvaluationMutation.isError && !validationError && (
+            <Alert variant="error" icon={AlertTriangle} className="mt-4" title="评估失败">
+              {getRequestError(runEvaluationMutation.error)}
             </Alert>
           )}
           <Button
             onClick={handleRunEvaluation}
             isLoading={runEvaluationMutation.isPending}
+            disabled={!testSetContent.trim()}
             className="mt-4"
             icon={PlayCircle}
           >
@@ -313,7 +422,7 @@ function EvaluationResult({ report }: { report: EvaluationReport }) {
   );
 }
 
-function EvaluationHelp() {
+function EvaluationHelp({ backend }: { backend: string }) {
   return (
     <div className="space-y-5 text-sm text-gray-700">
       {/* What is evaluation */}
@@ -332,22 +441,18 @@ function EvaluationHelp() {
           考题需要写成一个 JSON 文件，直接在配置区上传即可。格式如下：
         </p>
         <div className="bg-gray-50 rounded-lg p-3 font-mono text-xs overflow-auto">
-          <pre>{`{
-  "test_cases": [
-    {
-      "query": "工厂的安全规范有哪些？",
-      "reference_answer": "工厂安全规范包括佩戴安全帽、穿戴防护服、禁止烟火等。"
-    },
-    {
-      "query": "生产线每天产能是多少？",
-      "reference_answer": "生产线每天标准产能为 1000 件。"
-    }
-  ]
-}`}</pre>
+          <pre>{backend === 'custom' ? CUSTOM_TEMPLATE : RAGAS_TEMPLATE}</pre>
         </div>
         <ul className="list-disc list-inside mt-2 space-y-1 text-gray-600">
           <li><code className="bg-gray-100 px-1 rounded">query</code>：要问系统的问题（必填）</li>
-          <li><code className="bg-gray-100 px-1 rounded">reference_answer</code>：你心目中的参考答案（可选，用来对比系统回答）</li>
+          {backend === 'custom' ? (
+            <>
+              <li><code className="bg-gray-100 px-1 rounded">expected_sources</code>：正确答案所在的文件名或路径</li>
+              <li><code className="bg-gray-100 px-1 rounded">expected_chunk_ids</code>：正确片段 ID；与来源文件二选一即可</li>
+            </>
+          ) : (
+            <li><code className="bg-gray-100 px-1 rounded">reference_answer</code>：你心目中的参考答案</li>
+          )}
         </ul>
       </section>
 
@@ -355,7 +460,8 @@ function EvaluationHelp() {
       <section>
         <h4 className="font-semibold text-gray-900 mb-1">2. 配置参数说明</h4>
         <ul className="list-disc list-inside space-y-1 text-gray-600">
-          <li><strong>评估后端</strong>：建议选 <strong>Ragas</strong>，目前最稳定。</li>
+          <li><strong>Custom</strong>：检查资料是否找对，速度快、无模型费用，需要正确来源或 chunk ID。</li>
+          <li><strong>Ragas</strong>：检查回答是否忠实、切题，需要可用的评估模型和依赖。</li>
           <li><strong>Top-K</strong>：每次检索返回多少条片段。一般 10 就够了。</li>
           <li><strong>集合</strong>：指定要评估的知识库集合，留空则使用默认集合。</li>
           <li>
@@ -379,6 +485,14 @@ function EvaluationHelp() {
             </p>
           </div>
           <div className="bg-primary-50 rounded-lg p-3">
+            <p className="font-medium text-primary-800">Hit Rate（命中率）</p>
+            <p className="text-gray-600 mt-0.5">Custom 指标。正确来源或 chunk 出现在 Top-K 中就是 1，否则是 0。</p>
+          </div>
+          <div className="bg-primary-50 rounded-lg p-3">
+            <p className="font-medium text-primary-800">MRR（平均倒数排名）</p>
+            <p className="text-gray-600 mt-0.5">Custom 指标。首次命中排第 1 得 1，排第 2 得 0.5，排第 3 得 0.333。</p>
+          </div>
+          <div className="bg-primary-50 rounded-lg p-3">
             <p className="font-medium text-primary-800">Answer Relevancy（回答相关性）</p>
             <p className="text-gray-600 mt-0.5">
               系统的回答是否真正回答了用户的问题。分数越高，说明越切题，没有答非所问。
@@ -392,7 +506,7 @@ function EvaluationHelp() {
           </div>
         </div>
         <p className="text-gray-500 mt-2 text-xs">
-          三个指标的取值范围都是 0 ~ 1，越接近 1 越好。建议整体平均分达到 0.7 以上才算合格。
+          所有指标的取值范围都是 0 ~ 1，越接近 1 越好；不同指标衡量的对象不同，不要直接混为一个总分。
         </p>
       </section>
 
@@ -401,7 +515,7 @@ function EvaluationHelp() {
         <h4 className="font-semibold text-gray-900 mb-1">4. 操作步骤</h4>
         <ol className="list-decimal list-inside space-y-1 text-gray-600">
           <li>准备好考题 JSON 文件。</li>
-          <li>在上方"配置"区域上传文件或直接粘贴 JSON 内容，选择评估后端（推荐 Ragas）。</li>
+          <li>选择评估后端，点击“填入示例”可直接生成对应格式，再替换成自己的题目和标签。</li>
           <li>点击 <strong>运行评估</strong>，等待系统完成所有考题的检索与评分。</li>
           <li>查看"评估结果"里的汇总指标和每道题的得分详情。</li>
           <li>如果分数不理想，可以去"数据浏览"检查知识库内容，或去"文档处理"补充更多资料。</li>

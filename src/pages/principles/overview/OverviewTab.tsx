@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
-import { FlowBox, FlowArrow, ArchBlock } from './components';
+import { FlowBox, FlowArrow, ArchBlock } from '../components';
+import { RagQuestionJourney } from './RagQuestionJourney';
 import {
   Upload, Search, FileText, MessageSquare,
   ArrowRight, Database, Cpu,
@@ -31,6 +32,8 @@ export function OverviewTab() {
           </div>
         </CardContent>
       </Card>
+
+      <RagQuestionJourney />
 
       {/* Architecture diagram */}
       <Card>

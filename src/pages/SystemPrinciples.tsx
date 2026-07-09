@@ -3,11 +3,11 @@ import { cn } from '@/utils/cn';
 import {
   BookOpen, Search, Layers, FileText, Scale, Cpu,
 } from 'lucide-react';
-import { OverviewTab } from './principles/OverviewTab';
-import { IngestionTab } from './principles/IngestionTab';
-import { RetrievalTab } from './principles/RetrievalTab';
-import { EvaluationTab } from './principles/EvaluationTab';
-import { DesignTab } from './principles/DesignTab';
+import { OverviewTab } from './principles/overview/OverviewTab';
+import { IngestionTab } from './principles/ingestion/IngestionTab';
+import { RetrievalTab } from './principles/retrieval/RetrievalTab';
+import { EvaluationTab } from './principles/evaluation/EvaluationTab';
+import { DesignTab } from './principles/design/DesignTab';
 
 const TABS = [
   { key: 'overview', label: '架构总览', icon: Layers },

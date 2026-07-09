@@ -3,6 +3,7 @@ import {
   Settings, Shield, Eye, Hash, Puzzle, Code,
   ArrowRight, Filter, Scale, Image, FileText,
 } from 'lucide-react';
+import { DesignIncidentExample } from './DesignIncidentExample';
 
 const COLOR_STYLES = {
   blue: {
@@ -104,6 +105,8 @@ export function DesignTab() {
           );
         })}
       </div>
+
+      <DesignIncidentExample />
 
       {/* Error handling */}
       <Card>

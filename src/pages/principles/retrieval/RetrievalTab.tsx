@@ -1,5 +1,7 @@
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
-import { FlowBox, FlowArrow, ComparisonCard, StageCard, CodeExample } from './components';
+import { FlowBox, FlowArrow, ComparisonCard, StageCard, CodeExample } from '../components';
+import { Bm25Explainer } from './Bm25Explainer';
+import { DenseAndRerankExplainer } from './DenseAndRerankExplainer';
 import {
   Search, ArrowRight, BookOpen, Image, MessageSquare,
   Code, Hash, Settings,
@@ -266,6 +268,10 @@ export function RetrievalTab() {
           cons={['无法理解语义', '同义词无效', '受分词质量影响']}
         />
       </div>
+
+      <DenseAndRerankExplainer />
+
+      <Bm25Explainer />
 
       {/* HybridSearch orchestration */}
       <Card>
