@@ -142,9 +142,9 @@ export function Bm25Explainer() {
             </div>
           </div>
           <div className="rounded-md border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900">
-            <p className="font-semibold">本项目的 BM25 IDF 不是上面的 TF-IDF IDF</p>
-            <p className="mt-1 font-mono">IDF = ln((N - DF + 0.5) / (DF + 0.5))</p>
-            <p className="mt-1">IDF(Azure)=ln(6.5/2.5)=0.956；IDF(模型)=ln(5.5/3.5)=0.452。</p>
+            <p className="font-semibold">BM25 使用另一种方式计算词的稀有程度</p>
+            <p className="mt-1 font-mono">IDF = ln(1 + (N - DF + 0.5) / (DF + 0.5))</p>
+            <p className="mt-1">IDF(Azure) = ln(1 + 6.5/2.5) ≈ 1.2809，IDF(模型) = ln(1 + 5.5/3.5) ≈ 0.9445。</p>
           </div>
         </section>
 
@@ -153,23 +153,23 @@ export function Bm25Explainer() {
           <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4 text-xs">
             <div>
               <p className="font-semibold text-gray-900">Chunk_A：长度 5，Azure 出现 2 次，模型出现 1 次</p>
-              <p className="mt-1 break-words font-mono text-gray-600">Azure = 0.956 × [2×2.5 / (2 + 1.5×(0.25 + 0.75×5/3.25))] = 1.1636</p>
-              <p className="break-words font-mono text-gray-600">模型 = 0.452 × [1×2.5 / (1 + 1.5×(0.25 + 0.75×5/3.25))] = 0.3638</p>
-              <p className="mt-1 font-semibold text-blue-700">A 总分 = 1.1636 + 0.3638 = 1.5274</p>
+              <p className="mt-1 break-words font-mono text-gray-600">Azure ≈ 1.2809 × [2×2.5 / (2 + 1.5×(0.25 + 0.75×5/3.25))] ≈ 1.5599</p>
+              <p className="break-words font-mono text-gray-600">模型 ≈ 0.9445 × [1×2.5 / (1 + 1.5×(0.25 + 0.75×5/3.25))] ≈ 0.7602</p>
+              <p className="mt-1 font-semibold text-blue-700">A 总分 ≈ 2.3202</p>
             </div>
             <div className="border-t border-gray-200 pt-3">
               <p className="font-semibold text-gray-900">Chunk_B：长度 3，两个查询词各出现 1 次</p>
-              <p className="mt-1 break-words font-mono text-gray-600">Azure = 0.956 × [1×2.5 / (1 + 1.5×(0.25 + 0.75×3/3.25))] = 0.9898</p>
-              <p className="break-words font-mono text-gray-600">模型 = 0.452 × [1×2.5 / (1 + 1.5×(0.25 + 0.75×3/3.25))] = 0.4682</p>
-              <p className="mt-1 font-semibold text-blue-700">B 总分 = 0.9898 + 0.4682 = 1.4580</p>
+              <p className="mt-1 break-words font-mono text-gray-600">Azure ≈ 1.2809 × [1×2.5 / (1 + 1.5×(0.25 + 0.75×3/3.25))] ≈ 1.3269</p>
+              <p className="break-words font-mono text-gray-600">模型 ≈ 0.9445 × [1×2.5 / (1 + 1.5×(0.25 + 0.75×3/3.25))] ≈ 0.9783</p>
+              <p className="mt-1 font-semibold text-blue-700">B 总分 ≈ 2.3052</p>
             </div>
             <div className="border-t border-gray-200 pt-3">
               <p className="font-semibold text-gray-900">Chunk_C：长度 3，只出现“模型”</p>
-              <p className="mt-1 font-mono text-gray-600">C 总分 = 0 + 0.4682 = 0.4682</p>
+              <p className="mt-1 font-mono text-gray-600">C 总分 ≈ 0.9783</p>
             </div>
           </div>
           <div className="rounded-md border border-green-200 bg-green-50 p-4">
-            <p className="font-semibold text-green-900">最终稀疏检索排序：A（1.5274）&gt; B（1.4580）&gt; C（0.4682）</p>
+            <p className="font-semibold text-green-900">最终稀疏检索排序：A（2.3202）&gt; B（2.3052）&gt; C（0.9783）</p>
             <p className="mt-1 text-xs text-green-800">
               A 的 Azure 多出现一次，但 A 也更长，所以它只比 B 高一点。这正是 BM25 的目的：奖励明确命中，同时抑制重复堆词和长文本的天然优势。
             </p>
@@ -181,14 +181,14 @@ export function Bm25Explainer() {
             <Lightbulb className="mt-0.5 h-4 w-4 flex-shrink-0 text-blue-600" />
             <div className="text-xs text-blue-900">
               <p className="font-semibold">BM25 分数没有固定满分</p>
-              <p className="mt-1">1.528 不是“满分 10 分中的 1.528”。它只用于同一次查询中比较 chunk，数值会随资料库内容变化。</p>
+              <p className="mt-1">2.3202 用来比较同一次查询中的片段，数值会随资料库内容变化。</p>
             </div>
           </div>
           <div className="flex gap-3 rounded-md border border-yellow-200 bg-yellow-50 p-3">
             <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-yellow-700" />
             <div className="text-xs text-yellow-900">
-              <p className="font-semibold">项目当前公式的一个注意点</p>
-              <p className="mt-1">某个词出现在超过一半 chunk 时，IDF 会变成负数。它通常是区分度很低的常见词，因此查询处理阶段应尽量过滤停用词。</p>
+              <p className="font-semibold">常见词的权重更小</p>
+              <p className="mt-1">公式中的 1 让 IDF 保持为正。一个词出现在越多片段中，它能区分片段的能力就越弱，权重也越小。</p>
             </div>
           </div>
         </section>

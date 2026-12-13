@@ -13,7 +13,7 @@ import { Document } from '@/types';
 
 export function DataBrowser() {
   const [selectedCollection, setSelectedCollection] = useState<string>('');
-  const [expandedDocs, setExpandedDocs] = useState<Set<string>>(new Set());
+  const [expandedDoc, setExpandedDoc] = useState<Document | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const queryClient = useQueryClient();
 
@@ -28,21 +28,15 @@ export function DataBrowser() {
   });
 
   const { data: chunks, isLoading: loadingChunks } = useQuery({
-    queryKey: ['data', 'chunks', Array.from(expandedDocs)[0], selectedCollection],
-    queryFn: () => {
-      const docHash = Array.from(expandedDocs)[0];
-      return docHash ? dataService.getChunks(docHash, selectedCollection || undefined) : [];
-    },
-    enabled: expandedDocs.size > 0,
+    queryKey: ['data', 'chunks', expandedDoc?.source_hash, expandedDoc?.collection],
+    queryFn: () => expandedDoc ? dataService.getChunks(expandedDoc.source_hash, expandedDoc.collection) : [],
+    enabled: expandedDoc !== null,
   });
 
   const { data: images, isLoading: loadingImages } = useQuery({
-    queryKey: ['data', 'images', Array.from(expandedDocs)[0], selectedCollection],
-    queryFn: () => {
-      const docHash = Array.from(expandedDocs)[0];
-      return docHash ? dataService.getImages(docHash, selectedCollection || undefined) : [];
-    },
-    enabled: expandedDocs.size > 0,
+    queryKey: ['data', 'images', expandedDoc?.source_hash, expandedDoc?.collection],
+    queryFn: () => expandedDoc ? dataService.getImages(expandedDoc.source_hash, expandedDoc.collection) : [],
+    enabled: expandedDoc !== null,
   });
 
   const deleteMutation = useMutation({
@@ -65,17 +59,6 @@ export function DataBrowser() {
     },
   });
 
-  const handleToggleExpand = (docHash: string) => {
-    const newExpanded = new Set(expandedDocs);
-    if (newExpanded.has(docHash)) {
-      newExpanded.delete(docHash);
-    } else {
-      newExpanded.clear();
-      newExpanded.add(docHash);
-    }
-    setExpandedDocs(newExpanded);
-  };
-
   const handleDelete = (doc: Document) => {
     if (window.confirm(`确定要删除文档 "${doc.source_path}" 吗？此操作不可撤销。`)) {
       deleteMutation.mutate({
@@ -94,7 +77,10 @@ export function DataBrowser() {
           <label className="text-sm font-medium text-gray-700">集合:</label>
           <select
             value={selectedCollection}
-            onChange={(e) => setSelectedCollection(e.target.value)}
+            onChange={(e) => {
+              setSelectedCollection(e.target.value);
+              setExpandedDoc(null);
+            }}
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
           >
             <option value="">全部集合</option>
@@ -120,12 +106,12 @@ export function DataBrowser() {
       ) : documents && documents.length > 0 ? (
         <div className="space-y-4">
           {documents.map((doc) => {
-            const isExpanded = expandedDocs.has(doc.source_hash);
+            const isExpanded = expandedDoc?.source_hash === doc.source_hash && expandedDoc?.collection === doc.collection;
             const docChunks = isExpanded && chunks ? chunks.filter(c => c.metadata?.doc_hash === doc.source_hash) : [];
             const docImages = isExpanded && images ? images.filter(img => img.doc_hash === doc.source_hash) : [];
 
             return (
-              <Card key={doc.source_hash} className="overflow-hidden">
+              <Card key={`${doc.collection}/${doc.source_hash}`} className="overflow-hidden">
                 <div className="p-4 border-b border-gray-200">
                   <div className="flex items-start justify-between">
                     <div className="flex-1 min-w-0">
@@ -148,7 +134,7 @@ export function DataBrowser() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleToggleExpand(doc.source_hash)}
+                        onClick={() => setExpandedDoc(isExpanded ? null : doc)}
                       >
                         {isExpanded ? '收起' : '展开'}
                       </Button>

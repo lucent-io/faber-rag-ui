@@ -76,10 +76,22 @@ const EDITABLE_FIELDS: Record<string, { key: string; label: string; type: 'text'
   ],
 };
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
 export function Overview() {
   const queryClient = useQueryClient();
 
-  const { data: components, isLoading: loadingComponents } = useQuery({
+  const {
+    data: components,
+    isLoading: loadingComponents,
+    isError: componentsError,
+    error: componentsErrorDetail,
+  } = useQuery({
     queryKey: ['config', 'components'],
     queryFn: configService.getComponentCards,
   });
@@ -195,6 +207,11 @@ export function Overview() {
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
             </div>
+          ) : componentsError ? (
+            <Alert variant="error">
+              组件配置加载失败，请确认后端 API 已启动并可访问。错误信息：
+              {getErrorMessage(componentsErrorDetail)}
+            </Alert>
           ) : components && components.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {components.map((component) => {

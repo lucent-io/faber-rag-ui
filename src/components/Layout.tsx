@@ -3,21 +3,19 @@ import { cn } from '@/utils/cn';
 import {
   BarChart3,
   Search,
-  Upload,
   Scale,
-  Globe,
   Menu,
   X,
   BookOpen,
+  Workflow,
 } from 'lucide-react';
 import { useState } from 'react';
 
 const navigation = [
   { name: '系统总览', href: '/', icon: BarChart3 },
+  { name: '流程画布', href: '/workflow', icon: Workflow },
   { name: '数据浏览', href: '/data-browser', icon: Search },
-  { name: '文档处理', href: '/ingestion', icon: Upload },
   { name: '评估面板', href: '/evaluation', icon: Scale },
-  { name: '智能查询', href: '/mcp-query', icon: Globe },
   { name: '系统原理', href: '/principles', icon: BookOpen },
 ];
 
